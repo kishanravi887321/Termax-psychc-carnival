@@ -34,14 +34,17 @@ test("Termux yt-dlp discovery checks PREFIX before PATH and Python module fallba
   ]);
 });
 
-test("an explicit yt-dlp path is used without falling back to another executable", () => {
-  assert.deepEqual(
-    createYtDlpCommands({
-      configuredPath: "/custom/bin/yt-dlp",
-      prefix: "/termux",
-    }),
-    [{ executable: "/custom/bin/yt-dlp", prefixArgs: [] }],
-  );
+test("project venv takes precedence over a configured yt-dlp path", () => {
+  const commands = createYtDlpCommands({
+    configuredPath: "/custom/bin/yt-dlp",
+    prefix: "",
+    projectRoot: "/app",
+    platform: "android",
+  });
+  assert.deepEqual(commands.slice(0, 2), [
+    { executable: "/app/.venv/bin/yt-dlp", prefixArgs: [] },
+    { executable: "/custom/bin/yt-dlp", prefixArgs: [] },
+  ]);
 });
 
 test("Windows uses yt-dlp from the project virtual environment", () => {

@@ -15,18 +15,18 @@ function createYtDlpCommands({
   projectRoot = path.resolve(__dirname, ".."),
   platform = process.platform,
 } = {}) {
-  if (configuredPath) {
-    return [{ executable: configuredPath, prefixArgs: [] }];
-  }
-
   const joinProjectPath = platform === "win32" ? path.win32.join : path.posix.join;
   const venvExecutable = platform === "win32"
     ? joinProjectPath(projectRoot, ".venv", "Scripts", "yt-dlp.exe")
     : joinProjectPath(projectRoot, ".venv", "bin", "yt-dlp");
+  const commands = [{ executable: venvExecutable, prefixArgs: [] }];
+  if (configuredPath && configuredPath !== venvExecutable) {
+    commands.push({ executable: configuredPath, prefixArgs: [] });
+  }
+
   const joinPrefixPath = prefix && /^[a-z]:[\\/]/i.test(prefix)
     ? path.win32.join
     : path.posix.join;
-  const commands = [{ executable: venvExecutable, prefixArgs: [] }];
   if (prefix) {
     commands.push({
       executable: joinPrefixPath(prefix, "bin", "yt-dlp"),
@@ -105,7 +105,7 @@ async function runAttempt(args) {
         },
       );
     } catch (error) {
-      if (error.code === "ENOENT" && !process.env.YT_DLP_PATH) continue;
+      if (error.code === "ENOENT") continue;
       const details = error.stderr || error.message || "yt-dlp failed.";
       throw new Error(details.trim());
     }
