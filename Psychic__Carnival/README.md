@@ -6,14 +6,16 @@ downloads. The media engine uses the `yt-dlp` and `ffmpeg` command-line tools.
 ## Requirements
 
 - Node.js 20 or newer
-- `yt-dlp` installed and available on `PATH` (or set `YT_DLP_PATH`)
+- Python 3 available for the isolated yt-dlp installation
 - `ffmpeg` installed and available on `PATH` (or set `FFMPEG_PATH`)
+- Node.js is also passed to yt-dlp as its JavaScript challenge runtime.
 
 ## Windows startup (PowerShell)
 
 ```powershell
 Set-Location "D:\MainPojects\Download_Engine_for_Termax\Psychic__Carnival"
 npm install
+npm run update:ytdlp
 notepad .env
 npm start
 ```
@@ -42,14 +44,37 @@ yt-dlp.
 - Use Postman's save/download response action to choose the phone's destination;
   the server removes its temporary copy after sending it.
 
-If `yt-dlp` is not installed:
+## Termux installation
 
-```powershell
-py -m pip install -U yt-dlp
+In Termux, install Node, Python, and FFmpeg:
+
+```sh
+pkg update
+pkg install nodejs python ffmpeg
+cd ~/Psychic__Carnival
+npm install
+npm run update:ytdlp
 ```
 
-Install FFmpeg separately and ensure `ffmpeg.exe` is on `PATH`, or set its
-absolute path as `FFMPEG_PATH`.
+`npm run update:ytdlp` creates a project-local `.venv` and installs the latest
+yt-dlp there. The app detects and runs that copy directly, so you do **not**
+need to activate the venv before starting Node:
+
+```sh
+npm start
+```
+
+When YouTube changes and yt-dlp needs an update, stop the server with Ctrl+C
+and run `npm run update:ytdlp` again, then `npm start`. The update is a single
+command and does not require manual venv activation.
+If `.env` has an old `YT_DLP_PATH` entry, remove it to use the managed venv.
+
+On Windows, the same update command creates `.venv` using Python on PATH. If
+Python is installed as a different command, set `PYTHON` to its executable
+before running `npm run update:ytdlp`.
+
+Install FFmpeg separately and ensure it is on `PATH`, or set its absolute path
+as `FFMPEG_PATH`.
 
 ## API
 

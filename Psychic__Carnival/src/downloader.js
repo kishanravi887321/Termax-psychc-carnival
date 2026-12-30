@@ -9,6 +9,45 @@ function createAttempts() {
   return ["default", "ios", "tv", "android_vr"].map((client) => ({ client }));
 }
 
+function createYtDlpCommands({
+  configuredPath = process.env.YT_DLP_PATH,
+  prefix = process.env.PREFIX || process.env.TERMUX_PREFIX,
+  projectRoot = path.resolve(__dirname, ".."),
+  platform = process.platform,
+} = {}) {
+  if (configuredPath) {
+    return [{ executable: configuredPath, prefixArgs: [] }];
+  }
+
+  const joinProjectPath = platform === "win32" ? path.win32.join : path.posix.join;
+  const venvExecutable = platform === "win32"
+    ? joinProjectPath(projectRoot, ".venv", "Scripts", "yt-dlp.exe")
+    : joinProjectPath(projectRoot, ".venv", "bin", "yt-dlp");
+  const joinPrefixPath = prefix && /^[a-z]:[\\/]/i.test(prefix)
+    ? path.win32.join
+    : path.posix.join;
+  const commands = [{ executable: venvExecutable, prefixArgs: [] }];
+  if (prefix) {
+    commands.push({
+      executable: joinPrefixPath(prefix, "bin", "yt-dlp"),
+      prefixArgs: [],
+    });
+  }
+  commands.push({ executable: "yt-dlp", prefixArgs: [] });
+
+  if (prefix) {
+    commands.push({
+      executable: joinPrefixPath(prefix, "bin", "python"),
+      prefixArgs: ["-m", "yt_dlp"],
+    });
+  }
+  commands.push(
+    { executable: "python3", prefixArgs: ["-m", "yt_dlp"] },
+    { executable: "python", prefixArgs: ["-m", "yt_dlp"] },
+  );
+  return commands;
+}
+
 function buildArgs({ url, operation, outputTemplate, attempt }) {
   const args = [
     "--no-warnings",
@@ -53,16 +92,28 @@ function buildArgs({ url, operation, outputTemplate, attempt }) {
 }
 
 async function runAttempt(args) {
-  try {
-    return await execFileAsync(process.env.YT_DLP_PATH || "yt-dlp", args, {
-      encoding: "utf8",
-      maxBuffer: 50 * 1024 * 1024,
-      windowsHide: true,
-    });
-  } catch (error) {
-    const details = error.stderr || error.message || "yt-dlp failed.";
-    throw new Error(details.trim());
+  const commands = createYtDlpCommands();
+  for (const command of commands) {
+    try {
+      return await execFileAsync(
+        command.executable,
+        [...command.prefixArgs, ...args],
+        {
+          encoding: "utf8",
+          maxBuffer: 50 * 1024 * 1024,
+          windowsHide: true,
+        },
+      );
+    } catch (error) {
+      if (error.code === "ENOENT" && !process.env.YT_DLP_PATH) continue;
+      const details = error.stderr || error.message || "yt-dlp failed.";
+      throw new Error(details.trim());
+    }
   }
+
+  throw new Error(
+    "yt-dlp was not found. In Termux run 'pkg install yt-dlp' or set YT_DLP_PATH to the result of 'command -v yt-dlp'.",
+  );
 }
 
 async function withFallback(url, operation, outputTemplate) {
@@ -189,6 +240,7 @@ function isYouTubeUrl(value) {
 module.exports = {
   buildArgs,
   createAttempts,
+  createYtDlpCommands,
   downloadMedia,
   findDownloadedFile,
   getVideoInfo,

@@ -6,9 +6,56 @@ const path = require("node:path");
 const {
   buildArgs,
   createAttempts,
+  createYtDlpCommands,
   findDownloadedFile,
   isYouTubeUrl,
 } = require("../src/downloader");
+
+test("Termux yt-dlp discovery checks PREFIX before PATH and Python module fallbacks", () => {
+  const commands = createYtDlpCommands({
+    configuredPath: "",
+    prefix: "/data/data/com.termux/files/usr",
+    projectRoot: "/app",
+    platform: "android",
+  });
+  assert.deepEqual(commands, [
+    { executable: "/app/.venv/bin/yt-dlp", prefixArgs: [] },
+    {
+      executable: "/data/data/com.termux/files/usr/bin/yt-dlp",
+      prefixArgs: [],
+    },
+    { executable: "yt-dlp", prefixArgs: [] },
+    {
+      executable: "/data/data/com.termux/files/usr/bin/python",
+      prefixArgs: ["-m", "yt_dlp"],
+    },
+    { executable: "python3", prefixArgs: ["-m", "yt_dlp"] },
+    { executable: "python", prefixArgs: ["-m", "yt_dlp"] },
+  ]);
+});
+
+test("an explicit yt-dlp path is used without falling back to another executable", () => {
+  assert.deepEqual(
+    createYtDlpCommands({
+      configuredPath: "/custom/bin/yt-dlp",
+      prefix: "/termux",
+    }),
+    [{ executable: "/custom/bin/yt-dlp", prefixArgs: [] }],
+  );
+});
+
+test("Windows uses yt-dlp from the project virtual environment", () => {
+  const [firstCommand] = createYtDlpCommands({
+    configuredPath: "",
+    prefix: "",
+    projectRoot: "C:\\project",
+    platform: "win32",
+  });
+  assert.deepEqual(firstCommand, {
+    executable: path.join("C:\\project", ".venv", "Scripts", "yt-dlp.exe"),
+    prefixArgs: [],
+  });
+});
 
 test("alternate clients are tried without cookies", () => {
   const attempts = createAttempts();
