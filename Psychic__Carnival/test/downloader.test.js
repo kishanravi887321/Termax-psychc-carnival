@@ -30,6 +30,8 @@ test("download args never pass cookies to yt-dlp", () => {
   assert.ok(args.includes("bestaudio/best"));
   assert.ok(args.includes("192K"));
   assert.ok(!args.includes("--user-agent"));
+  assert.ok(args.includes("--js-runtimes"));
+  assert.ok(args.includes("node"));
 });
 
 test("metadata args do not force a media format", () => {

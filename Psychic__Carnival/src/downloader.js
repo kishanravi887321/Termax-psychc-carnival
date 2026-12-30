@@ -19,6 +19,8 @@ function buildArgs({ url, operation, outputTemplate, attempt }) {
     "2",
     "--sleep-interval",
     "1",
+    "--js-runtimes",
+    "node",
     "--remote-components",
     "ejs:github",
   ];
@@ -89,14 +91,23 @@ async function withFallback(url, operation, outputTemplate) {
         ? "HTTP 403 Forbidden"
         : message.includes("requested format is not available")
           ? "requested format unavailable"
+          : message.includes("javascript runtime")
+            ? "JavaScript runtime unavailable"
           : message.includes("sign in") || message.includes("cookies")
             ? "YouTube requires sign-in or rejected cookies"
             : "yt-dlp attempt failed";
+      const detail = error.message
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .pop()
+        ?.slice(0, 300);
       console.warn("[download-engine] yt-dlp attempt failed", {
         operation,
         attempt: index + 1,
         uses_cookies: false,
         reason,
+        detail,
       });
     }
   }
