@@ -1,0 +1,20 @@
+{
+  "name": "psychic-carnival-download-engine",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Node.js YouTube download API",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "archiver": "^7.0.1",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "express-rate-limit": "^7.5.0"
+  }
+}
