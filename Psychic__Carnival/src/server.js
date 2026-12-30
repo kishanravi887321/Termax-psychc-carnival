@@ -1,6 +1,5 @@
 require("dotenv").config();
 
-const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -14,20 +13,33 @@ const {
   getVideoInfo,
   isYouTubeUrl,
 } = require("./downloader");
+const {
+  matchesApiKey,
+  validateApiKey,
+  validateBindHost,
+} = require("./security");
 
 const execFileAsync = promisify(execFile);
 const app = express();
 const port = Number(process.env.PORT || 53781);
-const host = process.env.HOST || "127.0.0.1";
-const apiKey = process.env.API_KEY || "";
+const host = validateBindHost(
+  process.env.HOST || "127.0.0.1",
+  process.env.ALLOW_REMOTE_ACCESS === "true",
+);
+const apiKey = validateApiKey(process.env.API_KEY);
 const maxMp3Duration = 45 * 60;
+const maxSplitClips = 500;
+
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error("PORT must be an integer between 1 and 65535.");
+}
 
 app.disable("x-powered-by");
 app.use(express.json({ limit: "16kb" }));
 
 const downloadLimiter = rateLimit({
   windowMs: 60 * 1000,
-  limit: 60,
+  limit: 10,
   standardHeaders: "draft-7",
   legacyHeaders: false,
 });
@@ -50,20 +62,8 @@ app.get("/youtube/info", downloadLimiter, async (request, response, next) => {
 });
 
 function authorize(request, response) {
-  if (!apiKey) {
-    response.status(500).json({ error: "Set API_KEY in the environment before using download routes." });
-    return false;
-  }
-
   const suppliedKey = request.body && request.body.api_key;
-  if (typeof suppliedKey !== "string") {
-    response.status(401).json({ error: "Unauthorized" });
-    return false;
-  }
-
-  const expected = Buffer.from(apiKey);
-  const supplied = Buffer.from(suppliedKey);
-  if (expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied)) {
+  if (!matchesApiKey(suppliedKey, apiKey)) {
     response.status(401).json({ error: "Unauthorized" });
     return false;
   }
@@ -182,6 +182,12 @@ app.post("/split", downloadLimiter, async (request, response, next) => {
     if (metadata.duration > 3 * 60 * 60) {
       return response.status(400).json({ error: "Video duration exceeds the 3-hour server limit." });
     }
+    const clipCount = Math.ceil(metadata.duration / interval);
+    if (clipCount > maxSplitClips) {
+      return response.status(400).json({
+        error: `This interval would create more than ${maxSplitClips} clips.`,
+      });
+    }
 
     workDir = await makeWorkDir("psychic-split-");
     const videoPath = await downloadMedia(
@@ -189,7 +195,6 @@ app.post("/split", downloadLimiter, async (request, response, next) => {
       path.join(workDir, "%(title)s [%(id)s].%(ext)s"),
     );
     const clipPaths = [];
-    const clipCount = Math.ceil(metadata.duration / interval);
     for (let index = 0; index < clipCount; index += 1) {
       const start = index * interval;
       const end = Math.min((index + 1) * interval, metadata.duration);
@@ -222,9 +227,23 @@ app.post("/split", downloadLimiter, async (request, response, next) => {
 });
 
 app.use((error, _request, response, _next) => {
-  console.error("[download-engine] request failed", error.message);
+  const message = String(error.message || "").toLowerCase();
+  const reason = /\b403\b/.test(message)
+    ? "HTTP 403 from YouTube"
+    : message.includes("requested format is not available")
+      ? "YouTube did not provide a supported format"
+      : message.includes("ffmpeg")
+        ? "FFmpeg processing failed"
+        : "request or download failed";
+  console.error("[download-engine] request failed", { reason });
   if (response.headersSent) return;
-  response.status(502).json({ error: error.message || "Download failed." });
+  if (error.type === "entity.parse.failed") {
+    return response.status(400).json({ error: "Request body must contain valid JSON." });
+  }
+  if (error.status === 413) {
+    return response.status(413).json({ error: "Request body is too large." });
+  }
+  response.status(502).json({ error: "Download request failed. Check the local server log." });
 });
 
 app.listen(port, host, () => {

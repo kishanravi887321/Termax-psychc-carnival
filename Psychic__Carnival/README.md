@@ -18,9 +18,29 @@ notepad .env
 npm start
 ```
 
-Set `API_KEY` in `.env` to a long, private value before using download routes.
-This service does not load or pass cookies to yt-dlp; its fallback attempts use
-YouTube clients without cookies.
+Generate a random API key with:
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Put the generated 64-character value in `.env` as `API_KEY=...`. Keep `.env`
+private; it is ignored by Git. The server refuses to start with a missing,
+short, or placeholder API key. This service never loads or passes cookies to
+yt-dlp.
+
+## Termux security
+
+- Keep `HOST=127.0.0.1` so only apps on the phone can connect.
+- Set `PORT=53781` (or another available port) and use
+  `http://127.0.0.1:53781` in Postman on the same phone.
+- Generate the key in Termux with the same `node -e` command above, then set
+  `API_KEY` in `.env`.
+- Restrict the env file with `chmod 600 .env`.
+- Do not set `ALLOW_REMOTE_ACCESS`. A non-loopback bind is refused unless that
+  flag is explicitly set.
+- Use Postman's save/download response action to choose the phone's destination;
+  the server removes its temporary copy after sending it.
 
 If `yt-dlp` is not installed:
 
@@ -59,9 +79,12 @@ Download endpoints require JSON including `api_key` and `url`:
 }
 ```
 
-The API listens on `127.0.0.1:8000` by default. Set `HOST=0.0.0.0` only when
-you intentionally need remote access and have configured appropriate network
-and API-key protections.
+The API listens on `127.0.0.1:53781` by default. Requests are rate-limited to
+10 per minute per client. Split requests are capped at 500 clips.
+
+Remote access is disabled by default. Do not set `HOST=0.0.0.0` or
+`ALLOW_REMOTE_ACCESS=true` unless you understand the network exposure and have
+additional protections in place.
 
 Run the focused tests with:
 
