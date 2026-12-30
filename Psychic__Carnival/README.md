@@ -67,7 +67,8 @@ npm start
 When YouTube changes and yt-dlp needs an update, stop the server with Ctrl+C
 and run `npm run update:ytdlp` again, then `npm start`. The update is a single
 command and does not require manual venv activation.
-If `.env` has an old `YT_DLP_PATH` entry, remove it to use the managed venv.
+The project venv takes priority over `YT_DLP_PATH`; that setting is only used
+if the managed venv executable is unavailable.
 
 On Windows, the same update command creates `.venv` using Python on PATH. If
 Python is installed as a different command, set `PYTHON` to its executable

@@ -13,7 +13,7 @@ function validateApiKey(value) {
 
 function validateBindHost(host, allowRemoteAccess) {
   const normalizedHost = host.trim().toLowerCase();
-  const loopbackHosts = new Set(["127.0.0.1", "::1", "[::1]", "localhost", "localhost.","0.0.0.0"]);
+  const loopbackHosts = new Set(["127.0.0.1", "::1", "[::1]", "localhost", "localhost."]);
   if (!loopbackHosts.has(normalizedHost) && !allowRemoteAccess) {
     throw new Error("Non-loopback HOST requires ALLOW_REMOTE_ACCESS=true.");
   }
